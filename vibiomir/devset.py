@@ -341,6 +341,7 @@ def main(argv=None):
         else:
             require(not (work / 'review.csv').exists(), 'review.csv exists; it may hold human labels')
             rows, key = review_sample(questions, pools, judgments, args.count, args.seed)
+            require(rows, 'No judged dev pairs to review; finish judge first')
             write_json(work / 'review_key.json', key)
             write_csv(work / 'review.csv', ['pair_id', 'question', 'passage', 'human_label', 'human_note'], rows)
             print(json.dumps({'pairs': len(rows), 'file': str(work / 'review.csv')}))
