@@ -1,4 +1,4 @@
-# ViBioMIR RAG — grounded answers over multilingual biomedical retrieval
+# ViBioMIR — Grounded answers over multilingual biomedical retrieval
 
 Vietnamese medical questions, evidence in Vietnamese, English and Chinese. This branch
 keeps the retrieval system from the ViBioMIR competition and adds a generation layer
