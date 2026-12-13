@@ -1,6 +1,6 @@
 # Runtime data and original downloadable/reference assets live on Drive.
-/Data/
-/artifacts/
+/Data
+/artifacts
 /local_assets/
 # Owner-managed upload snapshots may contain stale data and multi-GB copies.
 /Upload_to_Drive/

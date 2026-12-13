@@ -1,0 +1,9 @@
+# Colab CUDA workers (dense encoding, reranking). Colab already ships a CUDA torch build.
+torch>=2.6,<3
+transformers==4.57.1
+tokenizers==0.22.1
+huggingface-hub==0.35.3
+safetensors>=0.4,<1
+pyarrow==22.0.0
+numpy>=1.26,<3
+faiss-cpu==1.12.0

@@ -1,2 +1,0 @@
-# Only PyArrow is required for Parquet; other analysis uses the standard library.
-pyarrow>=15
