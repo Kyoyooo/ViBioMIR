@@ -11,9 +11,11 @@ from collections import Counter
 from functools import partial
 import json
 from pathlib import Path
+import threading
 
 from .devset import append_jsonl, parse_json, read_jsonl, run_concurrent, squash
 from .io import write_json
+from .agent import build_graph, run_agent
 from .rag import CITATION, DenseRetriever, answer, chat
 from .retrieval_contracts import require
 from .review_common import write_csv
@@ -158,6 +160,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--work-dir', type=Path, default=Path('runs/devset'))
     parser.add_argument('--split', choices=['train', 'dev', 'holdout'], default='dev')
+    parser.add_argument('--tag', default='', help='Run name added to file names, e.g. rag or agent')
     parser.add_argument('--vector-dir', type=Path, default=Path('artifacts/dense_stage8_bge_structure/merged'))
     parser.add_argument('--index-dir', type=Path, default=Path('artifacts/dense_stage8_bge_structure/index_ivfpq'))
     parser.add_argument('--chunk-dir', type=Path, default=Path('artifacts/chunks_stage5_full_structure'))
@@ -166,6 +169,7 @@ def main(argv=None):
     generate = commands.add_parser('answer', help='CPU retrieval, then grounded answers from the LLM')
     generate.add_argument('--top-k', type=int, default=8)
     generate.add_argument('--max-chars', type=int, default=12000)
+    generate.add_argument('--agent', action='store_true', help='Use the LangGraph agent (facets, retry) instead of one retrieve+answer')
     judge = commands.add_parser('judge', help='LLM: per-sentence support and answer relevance')
     for command in (generate, judge):
         command.add_argument('--llm-url', default='http://localhost:8000/v1')
@@ -175,12 +179,27 @@ def main(argv=None):
     commands.add_parser('report', help='Metrics, failure layers, failure CSV and a ragas-format export')
     args = parser.parse_args(argv)
     work, split = args.work_dir, args.split
+    suffix = f'_{args.tag}' if args.tag else ''
     benchmark = json.loads((work / 'benchmark.json').read_text(encoding='utf-8'))
     queries = [q for q in benchmark['queries'] if q['split'] == split]
     require(queries, f'No {split} questions in benchmark.json')
-    paths = {name: work / f'{name}_{split}.jsonl' for name in ('contexts', 'answers', 'claims', 'relevance')}
+    paths = {name: work / f'{name}_{split}{suffix}.jsonl' for name in ('contexts', 'answers', 'claims', 'relevance')}
 
-    if args.command == 'answer':
+    if args.command == 'answer' and args.agent:
+        llm = partial(chat, args.llm_url, args.model, api_key=args.api_key)
+        retriever, lock = DenseRetriever(args.vector_dir, args.index_dir, args.chunk_dir, args.model_cache), threading.Lock()
+
+        def search(text, top_k):
+            with lock:  # one CPU encoder and SQLite reader; LLM calls stay concurrent
+                return retriever.search(text, top_k=top_k)
+        graph = build_graph(llm, search, analysis_llm=partial(llm, response_format={'type': 'json_object'}),
+                            top_k=args.top_k, max_chars=args.max_chars)
+        done = {a['id'] for a in read_jsonl(paths['answers'])}
+        failed = run_concurrent([q for q in queries if q['id'] not in done],
+                                lambda q: {'id': q['id'], 'model': args.model, 'mode': 'agent', **run_agent(graph, q['query'])},
+                                paths['answers'], args.workers)
+        print(json.dumps({'answers': len(read_jsonl(paths['answers'])), 'failed': failed}))
+    elif args.command == 'answer':
         llm = partial(chat, args.llm_url, args.model, api_key=args.api_key)
         have = {c['id'] for c in read_jsonl(paths['contexts'])}
         if any(q['id'] not in have for q in queries):
@@ -225,13 +244,13 @@ def main(argv=None):
         records = read_jsonl(paths['answers'])
         require(records, 'Run the answer step first')
         report = build_report(benchmark, records, read_jsonl(paths['claims']), read_jsonl(paths['relevance']), split)
-        write_json(work / f'ANSWER_REPORT_{split}.json', report)
+        write_json(work / f'ANSWER_REPORT_{split}{suffix}.json', report)
         texts = {r['id']: r for r in records}
         failures = [{'id': row['id'], 'layer': row['layer'], 'question': texts[row['id']]['question'],
                      'answer': texts[row['id']]['answer'], 'faithfulness': row['faithfulness'],
                      'answer_relevance': row['answer_relevance']} for row in report['per_question'] if row['layer'] != 'ok']
-        write_csv(work / f'answer_failures_{split}.csv', ['id', 'layer', 'question', 'answer', 'faithfulness', 'answer_relevance'], failures)
-        ragas = work / f'ragas_{split}.jsonl'
+        write_csv(work / f'answer_failures_{split}{suffix}.csv', ['id', 'layer', 'question', 'answer', 'faithfulness', 'answer_relevance'], failures)
+        ragas = work / f'ragas_{split}{suffix}.jsonl'
         ragas.unlink(missing_ok=True)
         append_jsonl(ragas, ragas_rows(benchmark, records))
         print(json.dumps(report['overall'], indent=2))

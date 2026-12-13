@@ -42,7 +42,7 @@ def from_s09_review(path, top_k=8):
     return review['id'], review['query'], items
 
 
-def build_messages(question, evidence, max_chars=12000):
+def build_messages(question, evidence, max_chars=12000, notes=None):
     """Whole evidence items in rank order until the character budget; text is never cut."""
     require(isinstance(question, str) and question.strip() and evidence, 'Question and evidence are required')
     blocks, used = [], 0
@@ -52,7 +52,7 @@ def build_messages(question, evidence, max_chars=12000):
             break
         blocks.append(block)
         used += len(block)
-    user = 'Bằng chứng:\n\n' + '\n\n'.join(blocks) + f'\n\nCâu hỏi: {question.strip()}'
+    user = 'Bằng chứng:\n\n' + '\n\n'.join(blocks) + f'\n\nCâu hỏi: {question.strip()}' + (f'\n\n{notes}' if notes else '')
     return [{'role': 'system', 'content': SYSTEM_PROMPT}, {'role': 'user', 'content': user}], len(blocks)
 
 
@@ -80,8 +80,8 @@ def check_citations(answer, evidence_count):
             'uncited_sentences': [i for i, s in enumerate(sentences) if not s['citations'] and not abstained]}
 
 
-def answer(question, evidence, llm, *, max_chars=12000):
-    messages, shown = build_messages(question, evidence, max_chars)
+def answer(question, evidence, llm, *, max_chars=12000, notes=None):
+    messages, shown = build_messages(question, evidence, max_chars, notes)
     started = time.perf_counter()
     text, usage = llm(messages)
     seconds = time.perf_counter() - started

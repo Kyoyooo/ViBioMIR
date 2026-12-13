@@ -10,3 +10,6 @@ numpy>=2,<3
 faiss-cpu==1.12.0
 pyvi==0.1.1
 jieba==0.42.1
+# Agent and tool serving (step 3).
+langgraph>=0.6,<2
+mcp>=1.12,<2

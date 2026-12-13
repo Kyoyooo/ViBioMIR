@@ -30,6 +30,7 @@ flowchart LR
 | Grounded answers with checked citations | `vibiomir/rag.py` | CPU client + LLM endpoint |
 | Silver dev set: generated questions, LLM judge, human sample | `vibiomir/devset.py`, [docs/DEVSET.md](docs/DEVSET.md) | CPU + LLM endpoint |
 | Answer evaluation: faithfulness, relevance, failure layers | `vibiomir/answer_eval.py`, [docs/ANSWER_EVAL.md](docs/ANSWER_EVAL.md) | CPU + LLM endpoint |
+| Query analysis (facets, constraints as exact quotes), LangGraph agent, MCP server | `vibiomir/query_understanding.py`, `agent.py`, `mcp_server.py`, [docs/AGENT.md](docs/AGENT.md) | CPU + LLM endpoint |
 | LLM server | `colab/vllm_server.ipynb` | Colab GPU |
 
 The generator never edits evidence. Each answer sentence must cite evidence numbers;
@@ -49,7 +50,7 @@ Python 3.11+. The processed artifacts (chunks, vectors, FAISS index, model cache
 large and stay outside git; link them into the repository root.
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ln -s /path/to/artifacts artifacts      # chunks_stage5_full_structure, dense_stage8_bge_structure, stage10_models
 python -m unittest discover -s tests
@@ -89,6 +90,6 @@ docs/       task definition and S07–S09 runbooks
 
 1. ~~Labeled dev set~~: done, see [docs/DEVSET.md](docs/DEVSET.md). Run it and fill the human review sample.
 2. ~~Answer evaluation~~: done, see [docs/ANSWER_EVAL.md](docs/ANSWER_EVAL.md).
-3. Query understanding: LLM-extracted constraints and facets as exact query slices; agent loop; MCP search tool.
+3. ~~Query understanding, agent, MCP~~: done, see [docs/AGENT.md](docs/AGENT.md).
 4. LoRA fine-tuning of the reranker on the dev set's training split.
 5. Serving: vLLM latency/throughput benchmarks; IVF-PQ recall vs exact search.
