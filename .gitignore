@@ -51,3 +51,6 @@ venv/
 .pending-copy-*/
 .store.lock
 .audit.lock
+
+# Local run outputs (dev set, answers).
+/runs

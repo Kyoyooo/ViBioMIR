@@ -56,8 +56,9 @@ def build_messages(question, evidence, max_chars=12000):
     return [{'role': 'system', 'content': SYSTEM_PROMPT}, {'role': 'user', 'content': user}], len(blocks)
 
 
-def chat(base_url, model, messages, *, api_key='EMPTY', max_tokens=1024, timeout=300):
-    body = json.dumps({'model': model, 'messages': messages, 'temperature': 0, 'max_tokens': max_tokens}).encode()
+def chat(base_url, model, messages, *, api_key='EMPTY', max_tokens=1024, timeout=300, **extra):
+    """extra: further request fields, e.g. response_format={'type': 'json_object'}."""
+    body = json.dumps({'model': model, 'messages': messages, 'temperature': 0, 'max_tokens': max_tokens, **extra}).encode()
     request = urllib.request.Request(base_url.rstrip('/') + '/chat/completions', data=body, method='POST',
                                      headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {api_key}'})
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -92,6 +93,32 @@ def answer(question, evidence, llm, *, max_chars=12000):
                                for n in cited]}
 
 
+class ChunkStore:
+    """Vector row ID -> verified original chunk from the stage-5 store (read-only)."""
+
+    def __init__(self, vector_dir, chunk_dir):
+        self.db = sqlite3.connect((Path(vector_dir) / 'mapping.sqlite3').resolve().as_uri() + '?mode=ro&immutable=1',
+                                  uri=True, check_same_thread=False)
+        self.chunk_dir = Path(chunk_dir)
+
+    @lru_cache(maxsize=64)
+    def _batch(self, number):
+        return list(read_rows(self.chunk_dir / f'batch-{number:06d}'))
+
+    def row(self, row_id):
+        found = self.db.execute('SELECT language,payload FROM chunks WHERE row_id=?', (row_id,)).fetchone()
+        require(found is not None, 'Vector ID has no chunk mapping')
+        return found[0], json.loads(found[1])
+
+    def chunk(self, row_id):
+        _, mapping = self.row(row_id)
+        document = self._batch(mapping['source_batch'])[mapping['source_row']]
+        chunk = document['chunks'][mapping['chunk_order']]
+        require(chunk['chunk_id'] == mapping['chunk_id'] and text_hash(chunk['chunk_text']) == chunk['text_sha256'],
+                'Chunk store differs from the vector mapping')
+        return chunk
+
+
 class DenseRetriever:
     """Live BGE-M3 search over the existing S08 FAISS index; CPU only, no rebuild."""
 
@@ -102,29 +129,14 @@ class DenseRetriever:
         require(state['state'] == 'complete' and state['identity']['kind'] == 'ivfpq', 'Use a completed IVF-PQ index')
         self.index = faiss.read_index(str(Path(index_dir) / state['checkpoint']))
         self.index.nprobe = min(state['identity']['nprobe'], self.index.nlist)
-        self.db = sqlite3.connect((Path(vector_dir) / 'mapping.sqlite3').resolve().as_uri() + '?mode=ro&immutable=1', uri=True)
-        self.chunk_dir = Path(chunk_dir)
+        self.store = ChunkStore(vector_dir, chunk_dir)
         self.encoder = CPUEncoder('bge_m3', model_cache, threads=threads)
         self.reranker = CPUReranker(rerank_policy, model_cache, threads=threads) if rerank_policy else None
-
-    @lru_cache(maxsize=64)
-    def _batch(self, number):
-        return list(read_rows(self.chunk_dir / f'batch-{number:06d}'))
-
-    def chunk(self, row_id):
-        found = self.db.execute('SELECT payload FROM chunks WHERE row_id=?', (row_id,)).fetchone()
-        require(found is not None, 'Vector ID has no chunk mapping')
-        mapping = json.loads(found[0])
-        document = self._batch(mapping['source_batch'])[mapping['source_row']]
-        chunk = document['chunks'][mapping['chunk_order']]
-        require(chunk['chunk_id'] == mapping['chunk_id'] and text_hash(chunk['chunk_text']) == chunk['text_sha256'],
-                'Chunk store differs from the vector mapping')
-        return chunk
 
     def search(self, question, *, top_k=8, pool=50):
         vectors, _ = self.encoder.encode([question])
         scores, ids = self.index.search(vectors, pool if self.reranker else top_k)
-        hits = [(self.chunk(int(i)), float(s)) for i, s in zip(ids[0], scores[0]) if i >= 0]
+        hits = [(self.store.chunk(int(i)), float(s)) for i, s in zip(ids[0], scores[0]) if i >= 0]
         if self.reranker:
             # shortcut: CPU reranking of ~50 passages takes tens of seconds; move to the Colab GPU for batch runs.
             values = self.reranker.score(question, [c['retrieval_text'] for c, _ in hits], self._memory_cache())
