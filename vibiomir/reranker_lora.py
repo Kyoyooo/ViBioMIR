@@ -203,6 +203,8 @@ def main(argv=None):
     export.add_argument('--depth', type=int, default=50, help='Dense candidates per dev question')
     fit = commands.add_parser('train', help='GPU: LoRA on the train split')
     fit.add_argument('--output', type=Path, default=None, help='Adapter directory (default: <work-dir>/rerank/lora)')
+    fit.add_argument('--rows', type=Path, action='append', default=[],
+                     help='Repeatable train_rows files (default: <work-dir>/rerank/train_rows.jsonl); e.g. runs/hf/train_rows_vimedaqa.jsonl')
     fit.add_argument('--group-size', type=int, default=8)
     fit.add_argument('--epochs', type=int, default=2)
     fit.add_argument('--learning-rate', type=float, default=2e-4)
@@ -218,10 +220,13 @@ def main(argv=None):
                           help='pool: the fully judged pool; dense: top --depth dense hits (unjudged hits count as non-relevant)')
     evaluate.add_argument('--top-k', type=int, default=10)
     evaluate.add_argument('--split', choices=['dev', 'holdout'], default='dev')
+    evaluate.add_argument('--benchmark', type=Path, help='Default: <work-dir>/benchmark.json')
+    evaluate.add_argument('--candidates-file', type=Path, help='Overrides --candidates, e.g. runs/hf/candidates_vimedaqa_test.jsonl')
     args = parser.parse_args(argv)
     work, rerank = args.work_dir, args.work_dir / 'rerank'
     policy = read_json(POLICY_FILE)['reranker']
-    benchmark = read_json(work / 'benchmark.json')
+    benchmark_path = getattr(args, 'benchmark', None) or work / 'benchmark.json'
+    benchmark = read_json(benchmark_path) if args.command != 'train' else None
 
     if args.command == 'export':
         from .rag import ChunkStore, DenseRetriever
@@ -251,18 +256,22 @@ def main(argv=None):
                           'train_negatives': sum(len(r['negatives']) for r in rows),
                           'queries_without_negatives': sum(not r['negatives'] for r in rows), 'candidates': counts}))
     elif args.command == 'train':
-        groups = training_groups(read_jsonl(rerank / 'train_rows.jsonl'), args.group_size, args.seed)
+        sources = args.rows or [rerank / 'train_rows.jsonl']
+        rows = [row for path in sources for row in read_jsonl(path)]
+        require(rows, 'No training rows; run export or hf_rerank build first')
+        groups = training_groups(rows, args.group_size, args.seed)
         output = args.output or rerank / 'lora'
         manifest = train(groups, policy, output, epochs=args.epochs, learning_rate=args.learning_rate, rank=args.rank,
                          alpha=2 * args.rank, batch_groups=args.batch_groups, accumulation=args.accumulation,
                          max_steps=args.max_steps, max_length=args.max_length, seed=args.seed,
                          cache_dir=args.model_cache if args.model_cache.exists() else None)
-        manifest['data'] = {'benchmark_sha256': sha256(work / 'benchmark.json'), 'train_rows_sha256': sha256(rerank / 'train_rows.jsonl')}
+        manifest['data'] = {'train_rows': {str(path): {'sha256': sha256(path), 'rows': len(read_jsonl(path))} for path in sources}}
         write_json(output / 'TRAINING_MANIFEST.json', manifest)
         print(json.dumps(manifest['training']))
     else:
-        rows = read_jsonl(rerank / f'candidates_{args.split}_{args.candidates}.jsonl')
-        require(rows, 'Run export first')
+        candidates_path = args.candidates_file or rerank / f'candidates_{args.split}_{args.candidates}.jsonl'
+        rows = read_jsonl(candidates_path)
+        require(rows, f'No candidates in {candidates_path}; run export or hf_rerank build first')
         candidates = {row['id']: row['hits'] for row in rows}
         queries = {row['id']: row['query'] for row in rows}
         runs = {'dense_order': None}
@@ -275,9 +284,12 @@ def main(argv=None):
             print(json.dumps({'run': name, 'seconds': round(time.perf_counter() - started, 1)}), flush=True)
             del reranker
         report = compare(benchmark, candidates, runs, args.split, args.top_k)
-        report['candidates'] = args.candidates
+        report['candidates'] = str(candidates_path)
+        report['benchmark'] = str(benchmark_path)
         report['adapters'] = {name: read_json(Path(path) / 'TRAINING_MANIFEST.json') for name, path in adapters}
-        write_json(rerank / f'COMPARE_{args.split}_{args.candidates}.json', report)
+        name = candidates_path.stem.removeprefix('candidates_') if args.candidates_file else f'{args.split}_{args.candidates}'
+        rerank.mkdir(parents=True, exist_ok=True)
+        write_json(rerank / f'COMPARE_{name}_top{args.top_k}.json', report)
         print(json.dumps({k: report[k] for k in ('runs', 'decision')}, indent=2))
 
 

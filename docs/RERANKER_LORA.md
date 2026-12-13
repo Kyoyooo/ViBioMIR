@@ -1,8 +1,30 @@
-# LoRA fine-tuning of the reranker (`vibiomir/reranker_lora.py`)
+# LoRA fine-tuning of the reranker (`vibiomir/reranker_lora.py`, `vibiomir/hf_rerank.py`)
 
 Adapts the pinned `BAAI/bge-reranker-v2-m3` (the reranker in the competition pipeline)
-to Vietnamese medical questions with a LoRA adapter, trained on the silver train split
-from [DEVSET.md](DEVSET.md), and compares it with the base model on the dev split.
+to Vietnamese medical questions with a LoRA adapter, trained on labelled Vietnamese
+medical QA from Hugging Face and, optionally, the silver train split from
+[DEVSET.md](DEVSET.md), and compares it with the base model.
+
+## Hugging Face data (`hf_rerank.py`)
+
+| Dataset | Rows (train / test) | Query | Positive passage | Same-source key |
+|---|---|---|---|---|
+| [tmnam20/ViMedAQA](https://huggingface.co/datasets/tmnam20/ViMedAQA) (`all`) | 39,881 / 2,217 | Medical question written from a YouMed article | Article section title + paragraph | `article_url` |
+| [tarudesu/ViHealthQA](https://huggingface.co/datasets/tarudesu/ViHealthQA) | 7,009 / 2,013 | Patient question | Doctor's answer | `link` |
+
+Neither card states a license; fine for research, check before other use.
+
+- Passages are deduplicated by normalized text within each split.
+- Hard negatives: BGE-M3 (pinned revision) top 60 over the same split's passages,
+  skipping the top 5 ranks and every passage from the same article/page, then 7 sampled.
+- Test: up to 1,000 questions per dataset, BGE-M3 top 20 over the test passages as
+  candidates (the gold passage is added if missing), one labelled answer per question.
+  Other passages from the same article are left unlabelled (`judged_docs` excludes them).
+- Output in `runs/hf/`: `train_rows_<name>.jsonl`, `benchmark_<name>_test.json`,
+  `candidates_<name>_test.jsonl`, `HF_DATA.json`; the same formats as the silver files.
+
+On a 10-question ViHealthQA test sample the base reranker was already 10/10 at top 1,
+so the room for gains there may be small; the full test split will show.
 
 ```mermaid
 flowchart LR
@@ -56,8 +78,19 @@ python -m vibiomir.reranker_lora export                       # local, ~1 s per 
 cd runs/devset && zip -r rerank_data.zip benchmark.json rerank/train_rows.jsonl rerank/candidates_*.jsonl
 ```
 
-Then `colab/reranker_lora.ipynb` (train + both comparisons + download). To use the
-adapter locally:
+Then `colab/reranker_lora.ipynb`: builds the HF data on the GPU, optionally adds the
+silver rows (`USE_SILVER`), trains, compares on both HF test sets (top 1 and top 5) and
+the silver dev set, and downloads the adapter. Locally, the same steps are:
+
+```bash
+python -m vibiomir.hf_rerank --out runs/hf                    # GPU recommended
+python -m vibiomir.reranker_lora train --rows runs/hf/train_rows_vimedaqa.jsonl --rows runs/hf/train_rows_vihealthqa.jsonl \
+    --rows runs/devset/rerank/train_rows.jsonl --epochs 1
+python -m vibiomir.reranker_lora evaluate --benchmark runs/hf/benchmark_vimedaqa_test.json \
+    --candidates-file runs/hf/candidates_vimedaqa_test.jsonl --adapter lora=runs/devset/rerank/lora --top-k 1
+```
+
+To use the adapter locally:
 
 ```bash
 python -m vibiomir.rag ask "..." --rerank-adapter runs/devset/rerank/lora
@@ -66,13 +99,13 @@ python -m vibiomir.reranker_lora evaluate --candidates pool --adapter lora=runs/
 
 ## Known limits
 
-- The training set is small (~60 % of a few hundred confirmed questions). For more,
-  run `devset sample --count 3000` in a new work dir and repeat steps 0 and 4.
+- The silver training set is small (~60 % of a few hundred confirmed questions); the
+  HF data carries the bulk. The HF passages are Vietnamese only, while ViBioMIR
+  evidence is also English and Chinese, so check the silver dev comparison too.
 - Labels come from an LLM judge. The adapter learns that judge's notion of relevance;
   check the human agreement (`devset review --agreement`) first.
 - Generated questions are shorter and closer to the passage wording than official
-  queries, so a gain on dev may be smaller on the official set. Check it on the
-  official queries with the S09 pipeline before claiming a competition gain; the BTC
-  rules for submissions with fine-tuned models also need checking.
+  queries, so a gain on dev may be smaller on the official queries; check it there
+  with the S09 pipeline too.
 - Holdout is untouched by train/evaluate defaults. Use it once, with `--split holdout
   --candidates pool`, for the final configuration.

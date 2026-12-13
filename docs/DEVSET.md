@@ -49,6 +49,21 @@ python -m vibiomir.devset review --agreement
 A different judge model is a different `--model`/`--llm-url` on the `judge` step; the
 model name is stored with every label.
 
+### LLM steps on Colab (`colab/devset_step0.ipynb`)
+
+The notebook runs vLLM on the Colab GPU (localhost only, no tunnel) and the LLM steps
+there; the retrieval pool needs the 5.5M-chunk index, so that one command runs locally
+in the middle of the session:
+
+1. Local: `zip -j runs/devset/step0_inputs.zip runs/devset/seeds.jsonl Data/official/ViBioMIR/query.parquet`, upload it.
+2. Colab: `generate`, download `questions.jsonl` into `runs/devset/`.
+3. Local: `python -m vibiomir.devset retrieve` (pools only, ~1 s per question), upload `runs/devset/pools.jsonl`.
+4. Colab: `judge`, `compile`, `review`, download `step0_results.zip` and unzip it into `runs/devset/`.
+
+Building the pool on Colab from each seed's 64 nearest chunks (no index upload) was
+tried and dropped: its top 10 shared only 32 % with the full-index top 10 on 40 test
+questions, so labels would not cover what the retriever returns.
+
 ## Known limits
 
 - Questions come from single chunks, so they are shorter and more literal than the

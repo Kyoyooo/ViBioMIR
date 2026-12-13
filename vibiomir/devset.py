@@ -246,8 +246,10 @@ def main(argv=None):
     sample.add_argument('--seed', type=int, default=270126)
     generate = commands.add_parser('generate', help='LLM: one Vietnamese question per seed')
     generate.add_argument('--queries', type=Path, default=Path('Data/official/ViBioMIR/query.parquet'))
+    retrieve = commands.add_parser('retrieve', help='CPU: retrieval pools only (when the LLM steps run on Colab)')
     judge = commands.add_parser('judge', help='CPU retrieval pool, then LLM relevance labels')
-    judge.add_argument('--top-k', type=int, default=10)
+    for command in (retrieve, judge):
+        command.add_argument('--top-k', type=int, default=10)
     for command in (generate, judge):
         command.add_argument('--llm-url', default='http://localhost:8000/v1')
         command.add_argument('--model', default='Qwen/Qwen2.5-7B-Instruct-AWQ')
@@ -267,6 +269,22 @@ def main(argv=None):
     paths = {name: work / f'{name}.jsonl' for name in ('seeds', 'questions', 'pools', 'judgments')}
     retriever = lambda: DenseRetriever(args.vector_dir, args.index_dir, args.chunk_dir, args.model_cache)
 
+    def build_pools():
+        """Top-k dense hits per confirmed question, plus the seed chunk; only questions without a pool."""
+        seeds = {s['seed_id']: s for s in read_jsonl(paths['seeds'])}
+        questions = {q['seed_id']: q for q in read_jsonl(paths['questions']) if q['status'] == 'ok'}
+        missing = sorted(set(questions) - {p['seed_id'] for p in read_jsonl(paths['pools'])})
+        if missing:
+            require(args.index_dir.exists(), 'pools.jsonl lacks some questions; run devset retrieve locally and upload pools.jsonl')
+            search = retriever()
+            for seed_id in missing:
+                hits = search.search(questions[seed_id]['question'], top_k=args.top_k)
+                seed = seeds[seed_id]
+                if all(h['chunk_id'] != seed_id for h in hits):
+                    hits.append({'chunk_id': seed_id, 'doc_id': seed['doc_id'], 'text': seed['text'], 'score': None})
+                append_jsonl(paths['pools'], [{'seed_id': seed_id, 'top_k': args.top_k, 'pool': hits}])
+        return questions, len(missing)
+
     if args.command == 'sample':
         require(not paths['seeds'].exists(), f"{paths['seeds']} exists; use a new --work-dir")
         store = ChunkStore(args.vector_dir, args.chunk_dir)
@@ -274,6 +292,9 @@ def main(argv=None):
         seeds = sample_seeds(store, total, args.count, args.seed)
         append_jsonl(paths['seeds'], seeds)
         print(json.dumps({'seeds': len(seeds), 'languages': Counter(s['language'] for s in seeds)}))
+    elif args.command == 'retrieve':
+        questions, added = build_pools()
+        print(json.dumps({'questions': len(questions), 'new_pools': added, 'pools': str(paths['pools'])}))
     elif args.command in ('generate', 'judge'):
         llm = partial(chat, args.llm_url, args.model, api_key=args.api_key, max_tokens=512,
                       response_format={'type': 'json_object'})
@@ -291,17 +312,7 @@ def main(argv=None):
             failed = run_concurrent(tasks, work_item, paths['questions'], args.workers)
             print(json.dumps({'status': Counter(q['status'] for q in read_jsonl(paths['questions'])), 'failed': failed}))
         else:
-            seeds = {s['seed_id']: s for s in read_jsonl(paths['seeds'])}
-            questions = {q['seed_id']: q for q in read_jsonl(paths['questions']) if q['status'] == 'ok'}
-            pooled = {p['seed_id'] for p in read_jsonl(paths['pools'])}
-            if set(questions) - pooled:
-                search = retriever()
-                for seed_id in sorted(set(questions) - pooled):
-                    hits = search.search(questions[seed_id]['question'], top_k=args.top_k)
-                    seed = seeds[seed_id]
-                    if all(h['chunk_id'] != seed_id for h in hits):
-                        hits.append({'chunk_id': seed_id, 'doc_id': seed['doc_id'], 'text': seed['text'], 'score': None})
-                    append_jsonl(paths['pools'], [{'seed_id': seed_id, 'top_k': args.top_k, 'pool': hits}])
+            questions, _ = build_pools()
             done = {(j['seed_id'], j['chunk_id']) for j in read_jsonl(paths['judgments'])}
             tasks = [(p['seed_id'], c) for p in read_jsonl(paths['pools']) for c in p['pool']
                      if (p['seed_id'], c['chunk_id']) not in done]
