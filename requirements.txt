@@ -13,3 +13,5 @@ jieba==0.42.1
 # Agent and tool serving (step 3).
 langgraph>=0.6,<2
 mcp>=1.12,<2
+# LoRA reranker fine-tuning (step 4).
+peft==0.17.1

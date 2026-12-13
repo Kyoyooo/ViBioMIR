@@ -31,6 +31,7 @@ flowchart LR
 | Silver dev set: generated questions, LLM judge, human sample | `vibiomir/devset.py`, [docs/DEVSET.md](docs/DEVSET.md) | CPU + LLM endpoint |
 | Answer evaluation: faithfulness, relevance, failure layers | `vibiomir/answer_eval.py`, [docs/ANSWER_EVAL.md](docs/ANSWER_EVAL.md) | CPU + LLM endpoint |
 | Query analysis (facets, constraints as exact quotes), LangGraph agent, MCP server | `vibiomir/query_understanding.py`, `agent.py`, `mcp_server.py`, [docs/AGENT.md](docs/AGENT.md) | CPU + LLM endpoint |
+| LoRA fine-tuning of the BGE reranker, bootstrap comparison with the base model | `vibiomir/reranker_lora.py`, `colab/reranker_lora.ipynb`, [docs/RERANKER_LORA.md](docs/RERANKER_LORA.md) | Colab GPU (CPU for export) |
 | LLM server | `colab/vllm_server.ipynb` | Colab GPU |
 
 The generator never edits evidence. Each answer sentence must cite evidence numbers;
@@ -91,5 +92,5 @@ docs/       task definition and S07–S09 runbooks
 1. ~~Labeled dev set~~: done, see [docs/DEVSET.md](docs/DEVSET.md). Run it and fill the human review sample.
 2. ~~Answer evaluation~~: done, see [docs/ANSWER_EVAL.md](docs/ANSWER_EVAL.md).
 3. ~~Query understanding, agent, MCP~~: done, see [docs/AGENT.md](docs/AGENT.md).
-4. LoRA fine-tuning of the reranker on the dev set's training split.
+4. ~~LoRA fine-tuning of the reranker~~: done, see [docs/RERANKER_LORA.md](docs/RERANKER_LORA.md).
 5. Serving: vLLM latency/throughput benchmarks; IVF-PQ recall vs exact search.

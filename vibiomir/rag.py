@@ -118,11 +118,16 @@ class ChunkStore:
                 'Chunk store differs from the vector mapping')
         return chunk
 
+    def by_id(self, chunk_id):
+        found = self.db.execute('SELECT row_id FROM chunks WHERE chunk_id=?', (chunk_id,)).fetchone()
+        require(found is not None, 'Unknown chunk_id')
+        return self.chunk(found[0])
+
 
 class DenseRetriever:
     """Live BGE-M3 search over the existing S08 FAISS index; CPU only, no rebuild."""
 
-    def __init__(self, vector_dir, index_dir, chunk_dir, model_cache, *, threads=4, rerank_policy=None):
+    def __init__(self, vector_dir, index_dir, chunk_dir, model_cache, *, threads=4, rerank_policy=None, rerank_adapter=None):
         import faiss
         from .stage10_models import CPUEncoder, CPUReranker
         state = read_json(Path(index_dir) / 'manifest.json')
@@ -132,6 +137,9 @@ class DenseRetriever:
         self.store = ChunkStore(vector_dir, chunk_dir)
         self.encoder = CPUEncoder('bge_m3', model_cache, threads=threads)
         self.reranker = CPUReranker(rerank_policy, model_cache, threads=threads) if rerank_policy else None
+        if rerank_adapter:
+            from .reranker_lora import attach_adapter
+            attach_adapter(self.reranker, rerank_adapter)
 
     def search(self, question, *, top_k=8, pool=50):
         vectors, _ = self.encoder.encode([question])
@@ -160,6 +168,7 @@ def main(argv=None):
     ask.add_argument('--chunk-dir', type=Path, default=Path('artifacts/chunks_stage5_full_structure'))
     ask.add_argument('--model-cache', type=Path, default=Path('artifacts/stage10_models'))
     ask.add_argument('--rerank', action='store_true', help='BGE reranker on CPU over the top 50 (slow)')
+    ask.add_argument('--rerank-adapter', type=Path, help='LoRA adapter from reranker_lora train; implies --rerank')
     ask.add_argument('--retrieve-only', action='store_true', help='Print evidence without calling the LLM')
     batch = commands.add_parser('s09', help='Answer official queries from S09 review evidence')
     batch.add_argument('--review-dir', type=Path, default=Path('artifacts/results_stage9_hybrid_reranked/review'))
@@ -174,8 +183,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     llm = lambda messages: chat(args.llm_url, args.model, messages, api_key=args.api_key)
     if args.command == 'ask':
-        policy = read_json(Path(__file__).resolve().parents[1] / 'configs/retrieval_stage9.json')['reranker'] if args.rerank else None
-        retriever = DenseRetriever(args.vector_dir, args.index_dir, args.chunk_dir, args.model_cache, rerank_policy=policy)
+        rerank = args.rerank or args.rerank_adapter
+        policy = read_json(Path(__file__).resolve().parents[1] / 'configs/retrieval_stage9.json')['reranker'] if rerank else None
+        retriever = DenseRetriever(args.vector_dir, args.index_dir, args.chunk_dir, args.model_cache, rerank_policy=policy,
+                                   rerank_adapter=args.rerank_adapter)
         evidence = retriever.search(args.question, top_k=args.top_k)
         result = {'question': args.question, 'evidence': evidence} if args.retrieve_only else answer(args.question, evidence, llm, max_chars=args.max_chars)
         print(json.dumps(result, ensure_ascii=False, indent=2))
