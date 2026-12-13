@@ -29,6 +29,7 @@ flowchart LR
 | Local P/R/F2 with the LCS ≥ 0.4 rule, paired bootstrap | `vibiomir/retrieval_evaluation.py` | CPU |
 | Grounded answers with checked citations | `vibiomir/rag.py` | CPU client + LLM endpoint |
 | Silver dev set: generated questions, LLM judge, human sample | `vibiomir/devset.py`, [docs/DEVSET.md](docs/DEVSET.md) | CPU + LLM endpoint |
+| Answer evaluation: faithfulness, relevance, failure layers | `vibiomir/answer_eval.py`, [docs/ANSWER_EVAL.md](docs/ANSWER_EVAL.md) | CPU + LLM endpoint |
 | LLM server | `colab/vllm_server.ipynb` | Colab GPU |
 
 The generator never edits evidence. Each answer sentence must cite evidence numbers;
@@ -87,7 +88,7 @@ docs/       task definition and S07–S09 runbooks
 ## Next steps
 
 1. ~~Labeled dev set~~: done, see [docs/DEVSET.md](docs/DEVSET.md). Run it and fill the human review sample.
-2. Answer evaluation: faithfulness and context metrics (RAGAS), per-sentence support check, failure analysis by layer.
+2. ~~Answer evaluation~~: done, see [docs/ANSWER_EVAL.md](docs/ANSWER_EVAL.md).
 3. Query understanding: LLM-extracted constraints and facets as exact query slices; agent loop; MCP search tool.
 4. LoRA fine-tuning of the reranker on the dev set's training split.
 5. Serving: vLLM latency/throughput benchmarks; IVF-PQ recall vs exact search.
