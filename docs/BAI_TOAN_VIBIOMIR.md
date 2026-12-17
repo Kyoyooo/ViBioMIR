@@ -10,7 +10,7 @@ official evaluator take precedence when updated.
 The English translation preserves the original file path. Historical dataset
 statistics below refer to the inspected revision. The user subsequently supplied
 an updated reference list of **1,194,469 URLs: 714,469 VI, 240,000 ZH, 240,000 EN**.
-See the [development specification](SPEC_DRIVEN_DEVELOPMENT_VIBIOMIR.md) for the
+See the [development specification](https://github.com/Kyoyooo/ViBioMIR/blob/72fb7fa38127bfbd099aa4ba1386252799a80a0b/docs/SPEC_DRIVEN_DEVELOPMENT_VIBIOMIR.md) for the
 version discrepancy and current scope: audit and process existing local data;
 recrawling is deferred and complete URL acquisition is not a prerequisite.
 
@@ -342,7 +342,7 @@ Data/ViBioMIR/
 - `last_run_*.json` describes only the latest run, not aggregate acquisition totals.
 - The first inspection had no official query/corpus-list files. These were later
   added under `Data/official/ViBioMIR/` as described in section 3.6. Query EDA and
-  reference coverage appear in the [report](../reports/eda/REPORT.md).
+  reference coverage appear in the [report](https://github.com/Kyoyooo/ViBioMIR/blob/72fb7fa38127bfbd099aa4ba1386252799a80a0b/reports/eda/REPORT.md).
 
 ### Reconciliation against the stored official snapshot
 
@@ -364,8 +364,8 @@ records, and **zero with nonempty HTTP 2xx text**. Two sources have no shards:
 These are local reconciliation results for the stored snapshot, not dataset-card
 statistics or retrieval Recall. They do not establish coverage of the updated list.
 
-Details: [references_summary.json](../reports/eda/references_summary.json) and
-[coverage by domain](../reports/eda/official_coverage_by_domain.csv).
+Details: [references_summary.json](https://github.com/Kyoyooo/ViBioMIR/blob/72fb7fa38127bfbd099aa4ba1386252799a80a0b/reports/eda/references_summary.json) and
+[coverage by domain](https://github.com/Kyoyooo/ViBioMIR/blob/72fb7fa38127bfbd099aa4ba1386252799a80a0b/reports/eda/official_coverage_by_domain.csv).
 
 ## 8. Current implementation scope
 
@@ -376,6 +376,6 @@ reconciliation, and coverage by domain. Training, embeddings, indexing, retrieva
 reranking, and submission creation/upload have not been implemented.
 
 The next development stage is the deeper S00 audit in the
-[development specification](SPEC_DRIVEN_DEVELOPMENT_VIBIOMIR.md). Current scope
+[development specification](https://github.com/Kyoyooo/ViBioMIR/blob/72fb7fa38127bfbd099aa4ba1386252799a80a0b/docs/SPEC_DRIVEN_DEVELOPMENT_VIBIOMIR.md). Current scope
 accepts incomplete acquisition and defers recrawling. See the [README](../README.md)
 for commands and interpretation limits.

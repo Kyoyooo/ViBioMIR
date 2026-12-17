@@ -535,7 +535,7 @@ def bundle(prepared_dir, output):
     state, output = prepared(prepared_dir), Path(output)
     distinct(output, prepared_dir)
     sources = {f'vibiomir/{name}': Path(__file__).with_name(name) for name in (*MODULES, '__init__.py')}
-    sources['requirements-stage9-colab.txt'] = Path('requirements-stage9-colab.txt')
+    sources['requirements-colab.txt'] = Path(__file__).resolve().parents[1] / 'requirements-colab.txt'
     sources['manifest.json'] = Path(prepared_dir) / 'manifest.json'
     for entry in state['packets']:
         load_packet(prepared_dir, entry)

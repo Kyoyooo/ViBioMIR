@@ -1,4 +1,0 @@
-# Current observed baseline: 2026-10-29. Preserve the complete validated store.
-artifacts/icd_stage6_rules/
-# Semantic/combined ICD and its optional Colab packaging remain deferred to S10.
-# No new GPU run or combined store is required for the current handoff.

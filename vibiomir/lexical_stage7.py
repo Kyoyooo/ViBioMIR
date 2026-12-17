@@ -29,7 +29,7 @@ class Analyzer:
                 import jieba
                 from pyvi import ViTokenizer
             except ImportError as exc:
-                raise ValueError('Install requirements-stage7.txt; analyzer fallback is never automatic') from exc
+                raise ValueError('Install requirements.txt; analyzer fallback is never automatic') from exc
             self.vi, self.zh = ViTokenizer.tokenize, jieba.Tokenizer()
             self.zh.initialize()
             for name, package in (('pyvi', pyvi), ('jieba', jieba)):

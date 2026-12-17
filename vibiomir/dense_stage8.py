@@ -327,8 +327,7 @@ def bundles(config_path, *, query_file=None):
         target = output / f"worker_{worker['id']}.zip"
         entries = [(p, p.relative_to(project).as_posix()) for p in sorted((project / 'vibiomir').glob('*.py'))]
         entries += [(p, p.relative_to(project).as_posix()) for p in sorted((project / 'tests').glob('test_stage78*.py'))]
-        for name in ('requirements-stage3.txt', 'requirements-stage4.txt', 'requirements-stage5.txt', 'requirements-stage8.txt',
-                     'requirements-stage8-colab.txt', 'docs/RETRIEVAL_STAGES7_8.md', 'colab/stage8_dense_worker.ipynb'):
+        for name in ('requirements-colab.txt', 'docs/RETRIEVAL_STAGES7_8.md', 'colab/stage8_dense_worker.ipynb'):
             entries.append((project / name, name))
         entries.append((plan_path, 'plan.json'))
         for name in ('manifest.json', 'VALIDATION.json'):
