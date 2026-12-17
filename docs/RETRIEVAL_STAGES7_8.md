@@ -4,8 +4,8 @@ Updated **2026-10-29**: the full BM25/TF-IDF index is verified. BGE-M3 vectors,
 all 1,200 query vectors, the full IVF-PQ index and 600,000 dense candidates are
 technically validated. **S07 queries have also completed:** both BM25 and TF-IDF
 have all 1,200 queries and 600,000 validated candidates per method. See the
-[S07 compact exact search guide](https://github.com/Kyoyooo/ViBioMIR/blob/main/docs/LEXICAL_RETRIEVAL_STAGE7.md) for measured execution.
-Read [baseline results and handoff](https://github.com/Kyoyooo/ViBioMIR/blob/main/docs/STAGES6_8_BASELINE_HANDOFF.md) for observed
+[S07 compact exact search guide](https://github.com/Kyoyooo/ViBioMIR/blob/72fb7fa38127bfbd099aa4ba1386252799a80a0b/docs/LEXICAL_RETRIEVAL_STAGE7.md) for measured execution.
+Read [baseline results and handoff](https://github.com/Kyoyooo/ViBioMIR/blob/72fb7fa38127bfbd099aa4ba1386252799a80a0b/docs/STAGES6_8_BASELINE_HANDOFF.md) for observed
 counts, timing and tests. The current S09 default is hybrid BM25 + dense RRF. The commands below
 remain reproduction instructions; completed jobs need not be rerun.
 Comparisons, clinical review, ICD calibration and ANN quality measurement stay
@@ -120,7 +120,7 @@ Workers, SQLite cache and default output top-k can change without rebuilding
 the unchanged postings. Input/analyzer/scoring changes still require a new run.
 
 The full lexical candidate run is now complete. Use the
-[S07 compact search runbook](https://github.com/Kyoyooo/ViBioMIR/blob/main/docs/LEXICAL_RETRIEVAL_STAGE7.md) to reproduce it or
+[S07 compact search runbook](https://github.com/Kyoyooo/ViBioMIR/blob/72fb7fa38127bfbd099aa4ba1386252799a80a0b/docs/LEXICAL_RETRIEVAL_STAGE7.md) to reproduce it or
 resume another matching run with `vibiomir.lexical_search`. It builds a compact
 query-bound postings cache and computes both scorers together with bounded
 NumPy threads. The original SQL `lexical_stage7 search` is retained as a
@@ -350,7 +350,7 @@ Measured index size and CPU timing are in the dated baseline handoff. No corpus
 quality score or ANN recall was measured. Technical baseline completion does
 not close deferred clinical/quality gates, including A10/A12.
 
-GitHub source list: [stage78_source_files.txt](https://github.com/Kyoyooo/ViBioMIR/blob/main/sharing/stage78_source_files.txt).
-Drive/upload plan: [drive_stage78_planned.txt](https://github.com/Kyoyooo/ViBioMIR/blob/main/sharing/drive_stage78_planned.txt).
+GitHub source list: [stage78_source_files.txt](https://github.com/Kyoyooo/ViBioMIR/blob/72fb7fa38127bfbd099aa4ba1386252799a80a0b/sharing/stage78_source_files.txt).
+Drive/upload plan: [drive_stage78_planned.txt](https://github.com/Kyoyooo/ViBioMIR/blob/72fb7fa38127bfbd099aa4ba1386252799a80a0b/sharing/drive_stage78_planned.txt).
 The authorized closeout creates local commits, one file per Conventional
 Commit. The owner performs the push; runtime data remain outside Git.

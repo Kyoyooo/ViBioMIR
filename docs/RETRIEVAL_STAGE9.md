@@ -5,10 +5,10 @@ finish/source validation are complete. The result contains 1,200 queries,
 24,000 document predictions and 41,086 chunks at
 `artifacts/results_stage9_hybrid_reranked/predictions.json`. The owner reported
 Dashboard score **0.0916** for the provisional submission; see the
-[frozen baseline record](https://github.com/Kyoyooo/ViBioMIR/blob/main/reports/baseline_submission_20261030/README.md)
+[frozen baseline record](https://github.com/Kyoyooo/ViBioMIR/blob/72fb7fa38127bfbd099aa4ba1386252799a80a0b/reports/baseline_submission_20261030/README.md)
 for all metrics, hashes, limitations and proposed optimizations.
 
-The [earlier CPU execution record](https://github.com/Kyoyooo/ViBioMIR/blob/main/reports/stage9_execution_20261029/README.md)
+The [earlier CPU execution record](https://github.com/Kyoyooo/ViBioMIR/blob/72fb7fa38127bfbd099aa4ba1386252799a80a0b/reports/stage9_execution_20261029/README.md)
 retains its historical counts, runtime and handoff evidence. Commands below
 are reproduction/resume instructions. Existing completed preparation, lexical
 retrieval, embeddings and reranking do not need to run again.
@@ -24,7 +24,7 @@ S08 query encoding/candidate run and an S09 configuration bound to that set.
 The default is **hybrid BM25 + dense BGE-M3 via RRF**. It consumes complete,
 validated `artifacts/candidates_stage7_bm25/` and
 `artifacts/candidates_stage8_bge/`, each with up to 500 candidates per query
-over the same structural source. Follow the [S07 runbook](https://github.com/Kyoyooo/ViBioMIR/blob/main/docs/LEXICAL_RETRIEVAL_STAGE7.md)
+over the same structural source. Follow the [S07 runbook](https://github.com/Kyoyooo/ViBioMIR/blob/72fb7fa38127bfbd099aa4ba1386252799a80a0b/docs/LEXICAL_RETRIEVAL_STAGE7.md)
 for lexical completion evidence. S09 itself never launches lexical search or
 re-embeds the corpus. TF-IDF remains available as a separate baseline.
 The existing S06 rules are retained as metadata; ICD filters/boosts stay off.
@@ -319,6 +319,6 @@ final-selection and readiness flags stay provisional; you
 can still inspect and use these experimental retrieval results. No dashboard
 upload or external publication occurs.
 
-Source/review inventory: [stage9_source_files.txt](https://github.com/Kyoyooo/ViBioMIR/blob/main/sharing/stage9_source_files.txt).
+Source/review inventory: [stage9_source_files.txt](https://github.com/Kyoyooo/ViBioMIR/blob/72fb7fa38127bfbd099aa4ba1386252799a80a0b/sharing/stage9_source_files.txt).
 Large prepared stores, workers and results remain under `artifacts/`, outside
 Git. Do not remove the frozen S08 or stage-5 artifacts to make room for S09.

@@ -1,13 +1,28 @@
 # ViBioMIR — Grounded answers over multilingual biomedical retrieval
 
-Vietnamese medical questions, evidence in Vietnamese, English and Chinese. This branch
+Vietnamese medical questions, evidence in Vietnamese, English and Chinese. The project
 keeps the retrieval system from the ViBioMIR competition and adds a generation layer
-that answers in Vietnamese and cites the original evidence passage it used.
+that answers in Vietnamese and cites the original evidence passage it used, an
+evaluation set built with an LLM judge, an agent with an MCP server, and LoRA
+fine-tuning for the reranker.
 
-This is the slim `rag` branch. Corpus audit, cleaning, chunking, ICD tagging and the
-competition reports live on [`main`](https://github.com/Kyoyooo/ViBioMIR/tree/main);
-the Qwen/E5 multi-retriever experiments and the Stage-3 submission package live on
+Corpus audit, cleaning, chunking, ICD tagging and the competition reports were removed
+to keep the repository small; they remain at commit
+[`72fb7fa`](https://github.com/Kyoyooo/ViBioMIR/tree/72fb7fa38127bfbd099aa4ba1386252799a80a0b).
+The Qwen/E5 multi-retriever experiments and the Stage-3 submission package live on
 [`improve`](https://github.com/Kyoyooo/ViBioMIR/tree/improve).
+
+## Stack
+
+| Area | Tools |
+|---|---|
+| Retrieval | BGE-M3 dense vectors, FAISS IVF-PQ (5.5M chunks), BM25/TF-IDF (pyvi, jieba), RRF fusion |
+| Reranking | `BAAI/bge-reranker-v2-m3`, LoRA adapters with PEFT |
+| Generation | Qwen2.5-7B-Instruct (AWQ) served by vLLM, OpenAI-compatible API |
+| Agent | LangGraph (analyse → retrieve → answer → check → retrieve again), MCP server with FastMCP |
+| Evaluation | LLM-as-a-judge, claim-level faithfulness, hallucination and citation checks, RAGAS export, Cohen's kappa against human labels, paired bootstrap |
+| Data | Official ViBioMIR corpus; ViMedAQA and ViHealthQA from Hugging Face for reranker training |
+| Compute | CPU for retrieval and evaluation, Colab GPU for vLLM and training |
 
 ## Pipeline
 
@@ -44,6 +59,22 @@ submissions.
 Private submission `submission_17.zip`: dense BGE-M3 top 500 → BGE reranker top 400 →
 120 docs / 120 chunks. Reported score **FINAL_SCORE 0.1706** (docs F2 0.2534, chunks F2
 0.0877). The task definition is in [docs/BAI_TOAN_VIBIOMIR.md](docs/BAI_TOAN_VIBIOMIR.md).
+
+## Local results
+
+Silver dev set (questions generated from corpus chunks and labelled by Qwen2.5-7B, not
+yet checked by people): 121 confirmed questions, 24 in the dev split. The judge gave the
+middle label to two thirds of pairs, so few questions survived; see
+[docs/DEVSET.md](docs/DEVSET.md).
+
+| Ranking on dev (24 questions) | Doc F2 | Chunk F2 |
+|---|---|---|
+| Dense BGE-M3, top 10 | 0.547 | 0.528 |
+| Dense order, top 5 of the judged pool | 0.418 | 0.380 |
+| BGE reranker, top 5 of the judged pool | 0.645 | 0.617 |
+
+Recall is optimistic: only the judged pool (dense top 10 plus the seed chunk) can be
+relevant. The LoRA reranker and the answer evaluation have not been run on a GPU yet.
 
 ## Quick start
 
@@ -82,15 +113,19 @@ python -m vibiomir.rag s09 --ids 1 2 3 --output runs/answers.jsonl --llm-url ...
 vibiomir/   retrieval, reranking, evaluation and RAG code
 tests/      offline tests (no GPU, no model download)
 configs/    S07/S08/S09 settings
-colab/      GPU notebooks: dense encoding, reranking, vLLM server
+colab/      GPU notebooks: dense encoding, reranking, vLLM server, silver labels, LoRA
 native/     optional C++ helper for the BM25 postings scan
-docs/       task definition and S07–S09 runbooks
+docs/       task definition, S07–S09 runbooks, dev set, answer evaluation, agent, LoRA
 ```
 
 ## Next steps
 
-1. ~~Labeled dev set~~: done, see [docs/DEVSET.md](docs/DEVSET.md). Run it and fill the human review sample.
-2. ~~Answer evaluation~~: done, see [docs/ANSWER_EVAL.md](docs/ANSWER_EVAL.md).
-3. ~~Query understanding, agent, MCP~~: done, see [docs/AGENT.md](docs/AGENT.md).
-4. ~~LoRA fine-tuning of the reranker~~: done, see [docs/RERANKER_LORA.md](docs/RERANKER_LORA.md).
-5. Serving: vLLM latency/throughput benchmarks; IVF-PQ recall vs exact search.
+Done: labelled dev set, answer evaluation, agent and MCP, LoRA training code.
+
+1. Fill `human_label` in `runs/devset/review.csv` and run `devset review --agreement`
+   to measure how far the judge can be trusted.
+2. Loosen the judge's rule for label 2 or use a larger judge, then relabel; 121
+   questions are too few for stable comparisons.
+3. Run `answer_eval` for plain RAG and for the agent on the dev split.
+4. Serving: vLLM latency/throughput benchmarks; IVF-PQ recall vs exact search.
+5. LoRA training on Colab (`colab/reranker_lora.ipynb`), postponed.
